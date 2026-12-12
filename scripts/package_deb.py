@@ -94,17 +94,28 @@ def main():
         print(f"[*] Copying {app_source} to {app_dest}...")
         subprocess.check_call(["rsync", "-a", app_source.rstrip("/") + "/", app_dest.rstrip("/") + "/"])
         
+        verify = os.path.join(repo_root, "scripts", "verify_sig.py")
+        ldid_bin = os.environ.get("LDID_BIN", "ldid")
+
         for bin_name in ["MPManager", "mpRootHelper"]:
             bin_path = os.path.join(app_dest, bin_name)
-            if os.path.isfile(bin_path):
-                print(f"[*] Setting minos to 15.0 on {bin_path}...")
-                subprocess.check_call(["vtool", "-set-build-version", "ios", "15.0", "15.6", "-replace", "-output", bin_path, bin_path])
-                if os.path.isfile(entitlements):
-                    print(f"[*] Signing {bin_path} with {entitlements}...")
-                    subprocess.check_call(["ldid", f"-S{entitlements}", bin_path])
-                verify = os.path.join(repo_root, "scripts", "verify_sig.py")
-                if os.path.isfile(verify):
-                    subprocess.check_call([sys.executable, verify, bin_path])
+            if not os.path.isfile(bin_path):
+                continue
+            # scripts/build.sh already retargeted + signed the binaries. Only patch
+            # binaries that are still wrong, because re-running vtool over a valid
+            # signature leaves stale blobs behind.
+            if os.path.isfile(verify) and subprocess.call(
+                    [sys.executable, verify, bin_path],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0:
+                print(f"[*] {bin_name} already arm64 / iOS 15.0 / signed, keeping as is")
+                continue
+            print(f"[*] Retargeting {bin_path} to iOS 15.0 and signing...")
+            subprocess.check_call(["vtool", "-set-build-version", "ios", "15.0", "15.6",
+                                   "-replace", "-output", bin_path, bin_path])
+            if os.path.isfile(entitlements):
+                subprocess.check_call([ldid_bin, f"-S{entitlements}", bin_path])
+            if os.path.isfile(verify):
+                subprocess.check_call([sys.executable, verify, bin_path])
         
         control_tar = os.path.join(tmpdir, "control.tar.gz")
         data_tar = os.path.join(tmpdir, "data.tar.gz")
