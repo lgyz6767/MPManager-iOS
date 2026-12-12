@@ -1,11 +1,32 @@
 #!/bin/sh
 set -e
 
-APP_PATH="/var/jb/Applications/MPManager.app"
-UICACHE="/var/jb/usr/bin/uicache"
+find_app() {
+    for candidate in \
+        /var/jb/Applications/MPManager.app \
+        /Applications/MPManager.app \
+        /private/preboot/*/*/procursus/Applications/MPManager.app \
+        /private/preboot/*/*/*/procursus/Applications/MPManager.app
+    do
+        if [ -d "$candidate" ]; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
 
-if [ -x "$UICACHE" ]; then
-    "$UICACHE" -u "$APP_PATH" || true
-fi
+APP_PATH="$(find_app || true)"
+[ -z "$APP_PATH" ] && exit 0
+
+for candidate in "${APP_PATH%/Applications/*}/usr/bin/uicache" \
+                 /var/jb/usr/bin/uicache \
+                 /usr/bin/uicache
+do
+    if [ -x "$candidate" ]; then
+        "$candidate" -u "$APP_PATH" || true
+        break
+    fi
+done
 
 exit 0

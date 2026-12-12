@@ -31,13 +31,8 @@ public final class ArchiveManager: Sendable {
     public static let shared = ArchiveManager()
 
     public static func resolve_binary(_ name: String) -> String? {
-        let candidates = [
-            "/var/jb/usr/bin/\(name)",
-            "/var/jb/bin/\(name)",
-            "/usr/bin/\(name)",
-            "/bin/\(name)"
-        ]
-        return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
+        // Bootstrap-aware (iOS 15 /var/jb, iOS 16 /private/preboot/.../procursus).
+        return RootlessPaths.resolve_tool(name)
     }
 
     public static func is_safe_entry_path(_ entry_path: String, destination_directory: String) -> Bool {

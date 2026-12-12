@@ -6,6 +6,36 @@ Direct native port of the open-source [MP Manager](https://github.com/Abdurazaaq
 
 ---
 
+## This fork: arm64 / iOS 15 + iOS 16 rootless
+
+Upstream ships `Architecture: iphoneos-arm` with a Mach-O `minos` of 16.0, so on a Dopamine
+device it is filtered out as a rootful package and refused on iOS 15. This fork fixes both and
+is built by GitHub Actions on a macOS runner:
+
+- **`arm64` only**, `-target arm64-apple-ios15.0`, `vtool -set-build-version ios 15.0 15.6`,
+  `MinimumOSVersion 15.0` → runs on iPhone 7 / iOS 15.8.7 up to iOS 16.x rootless.
+- **`Architecture: iphoneos-arm64`**, files in `var/jb/Applications/MPManager.app` (rootless layout).
+- **Filesystem layer ported to both rootless layouts**: `/var/jb` (iOS 15 Dopamine 2) and
+  `/private/preboot/<uuid>/…/procursus` / `.jbroot-*` (iOS 16 Dopamine 3, roothide).
+  `RootlessPaths` resolves the bootstrap once (`realpath` on `/var/jb`, bundle-path markers,
+  `/private/preboot` scan) and every tool/`PATH`/helper lookup goes through it instead of
+  hardcoding `/var/jb`.
+- **Signing**: `ldid -S<entitlements>` with a DER-entitlements check (`scripts/verify_sig.py`);
+  the workflow falls back to `codesign` and fails the build if slot 7 is missing, because
+  iOS 15 AMFI refuses to launch a binary without it.
+
+Build locally (macOS):
+
+```bash
+bash scripts/build.sh                                   # → build/MPManager.app
+python3 scripts/package_deb.py --app build/MPManager.app  # → build/mpmanager-rootless_<ver>_iphoneos-arm64.deb
+```
+
+Or push / trigger the **Build iOS 15 arm64 rootless .deb** workflow; the deb lands in the run
+artifacts, and on a `v*` tag it is attached to the release.
+
+---
+
 ## Preview & Screenshots
 
 | Dual Pane (Left Active) | Dual Pane (Right Active) | Context Actions |

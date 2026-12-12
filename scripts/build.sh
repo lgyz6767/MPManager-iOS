@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Build MP Manager for iOS 15 (arm64, Dopamine rootless).
+# Requires macOS + Xcode command line tools (swiftc, clang, vtool), ldid, python3.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -7,24 +9,30 @@ BUILD_DIR="$PROJECT_ROOT/build"
 APP_DIR="$BUILD_DIR/MPManager.app"
 ENTITLEMENTS="$PROJECT_ROOT/Packaging/MPManager.entitlements"
 
+# iOS 15.0 is the minimum that runs on iPhone 7 / iOS 15.8.7 (Dopamine rootless).
+IOS_MIN="${IOS_MIN:-15.0}"
+SDK_VERSION="${SDK_VERSION:-15.6}"
+
 echo "[*] Project root: $PROJECT_ROOT"
 echo "[*] App bundle: $APP_DIR"
+echo "[*] Deployment target: iOS $IOS_MIN (SDK $SDK_VERSION, arm64)"
 
 mkdir -p "$APP_DIR"
+rm -f "$APP_DIR/MPManager" "$APP_DIR/mpRootHelper"
 
 SWIFT_SOURCES=()
 while IFS= read -r file; do
     SWIFT_SOURCES+=("$file")
-done < <(find "$PROJECT_ROOT" -name "*.swift" -not -path "*/build/*" -not -path "*/Tests/*" | sort)
+done < <(find "$PROJECT_ROOT" -name "*.swift" -not -path "*/build/*" -not -path "*/Tests/*" -not -path "*/.git/*" | sort)
 
 echo "[*] Found ${#SWIFT_SOURCES[@]} Swift source files."
 
 SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
 echo "[*] Using iPhoneOS SDK: $SDK_PATH"
 
-echo "[*] Compiling Swift sources for arm64 iOS 16.0..."
+echo "[*] Compiling Swift sources for arm64 iOS $IOS_MIN..."
 swiftc \
-    -target arm64-apple-ios16.0 \
+    -target "arm64-apple-ios${IOS_MIN}" \
     -sdk "$SDK_PATH" \
     -module-name MPManager \
     -O \
@@ -36,14 +44,18 @@ swiftc \
 
 echo "[*] Compiling mpRootHelper binary..."
 xcrun --sdk iphoneos clang \
-    -target arm64-apple-ios16.0 \
+    -target "arm64-apple-ios${IOS_MIN}" \
     -isysroot "$SDK_PATH" \
+    -miphoneos-version-min="$IOS_MIN" \
     -O2 \
     "$PROJECT_ROOT/Core/Privilege/mpRootHelper.c" \
     -o "$APP_DIR/mpRootHelper"
 
-xcrun vtool -set-build-version ios 16.0 18.5 -replace -output "$APP_DIR/mpRootHelper" "$APP_DIR/mpRootHelper"
-ldid -S"$ENTITLEMENTS" "$APP_DIR/mpRootHelper"
+echo "[*] Pinning Mach-O platform version to iOS $IOS_MIN..."
+for bin in MPManager mpRootHelper; do
+    xcrun vtool -set-build-version ios "$IOS_MIN" "$SDK_VERSION" -replace \
+        -output "$APP_DIR/$bin" "$APP_DIR/$bin"
+done
 
 echo "[*] Copying bundle resources..."
 cp "$PROJECT_ROOT/App/Info.plist" "$APP_DIR/Info.plist"
@@ -53,11 +65,16 @@ if [ -f "$PROJECT_ROOT/Packaging/icon.png" ]; then
     cp "$PROJECT_ROOT/Packaging/icon.png" "$APP_DIR/AppIcon76x76@2x~ipad.png"
 fi
 
-echo "[*] Retargeting Mach-O platform version to iOS 16.0..."
-xcrun vtool -set-build-version ios 16.0 18.5 -replace -output "$APP_DIR/MPManager" "$APP_DIR/MPManager"
-
-echo "[*] Signing executable with entitlements..."
-ldid -S"$ENTITLEMENTS" "$APP_DIR/MPManager"
+echo "[*] Signing executables (ldid; iOS 15 AMFI needs DER entitlements, slot 7)..."
+for bin in MPManager mpRootHelper; do
+    target="$APP_DIR/$bin"
+    ldid -S"$ENTITLEMENTS" "$target"
+    if ! python3 "$SCRIPT_DIR/verify_sig.py" "$target" >/dev/null 2>&1; then
+        echo "[!] ldid signature lacks DER entitlements, retrying with codesign..."
+        codesign --force --sign - --entitlements "$ENTITLEMENTS" --timestamp=none "$target"
+    fi
+    python3 "$SCRIPT_DIR/verify_sig.py" "$target"
+done
 
 echo "[+] MPManager.app compiled and signed successfully."
-file "$APP_DIR/MPManager"
+file "$APP_DIR/MPManager" "$APP_DIR/mpRootHelper"

@@ -27,23 +27,26 @@ public struct ProcessCredentials: Sendable {
 public struct JailbreakEnvironment: Sendable {
     public static var current_flavor: JailbreakFlavor {
         let fm = FileManager.default
-        if fm.fileExists(atPath: "/var/jb/basebin/libroothider.dylib") {
+        // Resolve through RootlessPaths: on iOS 16 (Dopamine 3) the bootstrap may live
+        // in /private/preboot even when /var/jb is not usable.
+        let basebin = RootlessPaths.jb("/basebin")
+        if fm.fileExists(atPath: basebin + "/libroothider.dylib") {
             return .dopamineRootHide
         }
-        if fm.fileExists(atPath: "/var/jb/basebin/hookd") {
+        if fm.fileExists(atPath: basebin + "/hookd") {
             return .dopamine3
         }
-        if fm.fileExists(atPath: "/var/jb/basebin/jbctl") {
+        if fm.fileExists(atPath: basebin + "/jbctl") {
             return .dopamine2
         }
-        if fm.fileExists(atPath: "/var/jb") {
+        if RootlessPaths.is_rootless {
             return .genericRootless
         }
         return .jailed
     }
 
     public static var is_rootless: Bool {
-        FileManager.default.fileExists(atPath: "/var/jb")
+        RootlessPaths.is_rootless
     }
 
     public static var credentials: ProcessCredentials {
@@ -64,12 +67,12 @@ public struct JailbreakEnvironment: Sendable {
 
     public static var is_unsandboxed: Bool {
         let can_read_mobile = access("/var/mobile", R_OK) == 0
-        let can_read_jb = access("/var/jb", R_OK) == 0
+        let can_read_jb = access(RootlessPaths.resolved_root, R_OK) == 0
         return can_read_mobile || can_read_jb
     }
 
     public static var jbctl_path: String? {
-        let paths = ["/var/jb/basebin/jbctl", "/var/jb/usr/bin/jbctl"]
+        let paths = [RootlessPaths.jb("/basebin/jbctl"), RootlessPaths.jb("/usr/bin/jbctl")]
         return paths.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 }

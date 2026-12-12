@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.1.3-1] - 2026-12-12
+
+### Added
+- **arm64 / iOS 15 build**: `swiftc -target arm64-apple-ios15.0`, `vtool` minos 15.0, `MinimumOSVersion 15.0`.
+- **GitHub Actions build** (`.github/workflows/build-ios15.yml`): macOS runner compiles the app,
+  packages the rootless deb, uploads it as an artifact and attaches it to `v*` tag releases.
+- `scripts/verify_sig.py`: asserts arm64 + minos <= 15.0 + DER entitlements (slot 7).
+
+### Changed
+- `Packaging/DEBIAN/control`: `Architecture: iphoneos-arm64` (was `iphoneos-arm`, which made
+  Dopamine treat the package as rootful), version `1.1.3-1`.
+- **Rootless filesystem layer reworked** (`Core/FileSystem/RootlessPaths.swift`): resolves the
+  bootstrap root once — `/var/jb` (iOS 15 Dopamine 2), `/private/preboot/<uuid>/…/procursus`
+  and `.jbroot-*` (iOS 16 Dopamine 3, roothide) — with `realpath`, bundle-path markers and a
+  `/private/preboot` scan, plus an `MPM_JBROOT` override. New `jb()`, `existing_jb()`,
+  `resolve_tool()`, `system_path_env`, `is_rootless` replace hardcoded `/var/jb` paths in
+  `ArchiveManager`, `NetworkStorageClient`, `PrivilegeManager`, `JailbreakEnvironment` and the
+  sidebar.
+- `JailbreakEnvironment` detects Dopamine 2 / Dopamine 3 / RootHide from the resolved bootstrap
+  instead of a literal `/var/jb`, so iOS 16 installs are no longer reported as sandboxed.
+
 ## [1.1.3] - 2026-11-17
 
 ### Fixed

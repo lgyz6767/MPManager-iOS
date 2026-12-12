@@ -74,10 +74,17 @@ def main():
     assert os.path.isdir(debian_dir), f"DEBIAN directory not found: {debian_dir}"
 
     entitlements = os.path.abspath(args.entitlements or os.path.join(repo_root, "Packaging", "MPManager.entitlements"))
-    build_dir = os.path.abspath(os.path.join(repo_root, "..", "build"))
+    build_dir = os.path.abspath(os.path.join(repo_root, "build"))
     os.makedirs(build_dir, exist_ok=True)
-    
-    primary_deb = os.path.abspath(args.output or os.path.join(build_dir, "mpmanager-rootless_1.1.3_iphoneos-arm.deb"))
+
+    version = "1.1.3-1"
+    with open(os.path.join(debian_dir, "control")) as control_file:
+        for line in control_file:
+            if line.lower().startswith("version:"):
+                version = line.split(":", 1)[1].strip()
+
+    primary_deb = os.path.abspath(args.output or os.path.join(
+        build_dir, f"mpmanager-rootless_{version}_iphoneos-arm64.deb"))
     
     with tempfile.TemporaryDirectory() as tmpdir:
         staging_dir = os.path.join(tmpdir, "staging")
@@ -90,11 +97,14 @@ def main():
         for bin_name in ["MPManager", "mpRootHelper"]:
             bin_path = os.path.join(app_dest, bin_name)
             if os.path.isfile(bin_path):
-                print(f"[*] Setting minos to 16.0 on {bin_path}...")
-                subprocess.check_call(["vtool", "-set-build-version", "ios", "16.0", "18.5", "-replace", "-output", bin_path, bin_path])
+                print(f"[*] Setting minos to 15.0 on {bin_path}...")
+                subprocess.check_call(["vtool", "-set-build-version", "ios", "15.0", "15.6", "-replace", "-output", bin_path, bin_path])
                 if os.path.isfile(entitlements):
                     print(f"[*] Signing {bin_path} with {entitlements}...")
                     subprocess.check_call(["ldid", f"-S{entitlements}", bin_path])
+                verify = os.path.join(repo_root, "scripts", "verify_sig.py")
+                if os.path.isfile(verify):
+                    subprocess.check_call([sys.executable, verify, bin_path])
         
         control_tar = os.path.join(tmpdir, "control.tar.gz")
         data_tar = os.path.join(tmpdir, "data.tar.gz")

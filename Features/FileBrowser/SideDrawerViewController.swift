@@ -88,7 +88,7 @@ public final class SideDrawerViewController: UIViewController {
 
         let storages = [
             ("Internal Storage", "/var/mobile", "internaldrive.fill"),
-            ("Jailbreak (/var/jb)", RootlessPaths.resolved_jailbreak_path, "wrench.and.screwdriver.fill"),
+            ("Jailbreak (/var/jb)", RootlessPaths.display_root == "/" ? "/var/jb" : RootlessPaths.resolved_root, "wrench.and.screwdriver.fill"),
             ("Media & Downloads", "/var/mobile/Media", "photo.on.rectangle.angled"),
             ("Root Directory", "/", "shield.fill")
         ]

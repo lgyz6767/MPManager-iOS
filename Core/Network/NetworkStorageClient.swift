@@ -190,8 +190,7 @@ public final class NetworkStorageClient: Sendable {
     }
 
     private func resolve_curl() -> String {
-        let candidates = ["/var/jb/usr/bin/curl", "/var/jb/bin/curl", "/usr/bin/curl", "/bin/curl"]
-        return candidates.first { FileManager.default.isExecutableFile(atPath: $0) } ?? "/usr/bin/curl"
+        RootlessPaths.resolve_tool("curl") ?? "/usr/bin/curl"
     }
 
     private func run_command(executable: String, arguments: [String]) throws -> (status: Int32, output: String) {

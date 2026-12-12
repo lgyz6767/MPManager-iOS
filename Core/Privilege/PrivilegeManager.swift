@@ -13,6 +13,7 @@ public final class PrivilegeManager: Sendable {
     public static var helper_path: String? {
         let candidates = [
             Bundle.main.bundlePath + "/mpRootHelper",
+            RootlessPaths.jb("/Applications/MPManager.app/mpRootHelper"),
             "/var/jb/Applications/MPManager.app/mpRootHelper",
             "/Applications/MPManager.app/mpRootHelper"
         ]
@@ -127,8 +128,7 @@ public final class PrivilegeManager: Sendable {
             }
         }
 
-        let rm_candidates = ["/var/jb/usr/bin/rm", "/var/jb/bin/rm", "/bin/rm", "/usr/bin/rm"]
-        if let rm_bin = rm_candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) {
+        if let rm_bin = RootlessPaths.resolve_tool("rm") {
             let args = [rm_bin, "-rf", path]
             var c_args = args.map { strdup($0) }
             c_args.append(nil)

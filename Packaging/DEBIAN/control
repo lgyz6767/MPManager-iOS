@@ -1,13 +1,13 @@
 Package: io.github.abdurazaaqmohammed.mpmanager
 Name: MP Manager for iOS
-Version: 1.1.3
-Architecture: iphoneos-arm
-Description: Open-source dual-pane file manager & APK/binary analysis tool for Dopamine Rootless
+Version: 1.1.3-1
+Architecture: iphoneos-arm64
+Description: Open-source dual-pane file manager & APK/binary analysis suite for rootless jailbreaks (iOS 15/16, Dopamine 2 & 3, arm64)
 Maintainer: nekoruki <nekoruki04@users.noreply.github.com>
 Author: Abdurazaaq Mohammed & nekoruki
 Section: Utilities
 Priority: optional
 Depends: firmware (>= 15.0)
-Depiction: https://github.com/nekoruki04/MPManager-iOS
+Depiction: https://github.com/lgyz6767/MPManager-iOS
 Homepage: https://github.com/AbdurazaaqMohammed/MP-Manager
 Icon: https://raw.githubusercontent.com/nekoruki04/MPManager-iOS/main/Packaging/icon.png
