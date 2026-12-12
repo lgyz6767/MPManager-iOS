@@ -12,6 +12,8 @@ ENTITLEMENTS="$PROJECT_ROOT/Packaging/MPManager.entitlements"
 # iOS 15.0 is the minimum that runs on iPhone 7 / iOS 15.8.7 (Dopamine rootless).
 IOS_MIN="${IOS_MIN:-15.0}"
 SDK_VERSION="${SDK_VERSION:-15.6}"
+# Prefer a ProcursusTeam ldid (writes DER entitlements); overridable from CI.
+LDID_BIN="${LDID_BIN:-ldid}"
 
 echo "[*] Project root: $PROJECT_ROOT"
 echo "[*] App bundle: $APP_DIR"
@@ -43,9 +45,11 @@ swiftc \
     "${SWIFT_SOURCES[@]}"
 
 echo "[*] Compiling mpRootHelper binary..."
-xcrun --sdk iphoneos clang \
+CLANG_BIN="$(xcrun --sdk iphoneos -f clang)"
+"$CLANG_BIN" \
     -target "arm64-apple-ios${IOS_MIN}" \
     -isysroot "$SDK_PATH" \
+    --sysroot "$SDK_PATH" \
     -miphoneos-version-min="$IOS_MIN" \
     -O2 \
     "$PROJECT_ROOT/Core/Privilege/mpRootHelper.c" \
@@ -68,7 +72,7 @@ fi
 echo "[*] Signing executables (ldid; iOS 15 AMFI needs DER entitlements, slot 7)..."
 for bin in MPManager mpRootHelper; do
     target="$APP_DIR/$bin"
-    ldid -S"$ENTITLEMENTS" "$target"
+    "$LDID_BIN" -S"$ENTITLEMENTS" "$target"
     if ! python3 "$SCRIPT_DIR/verify_sig.py" "$target" >/dev/null 2>&1; then
         echo "[!] ldid signature lacks DER entitlements, retrying with codesign..."
         codesign --force --sign - --entitlements "$ENTITLEMENTS" --timestamp=none "$target"

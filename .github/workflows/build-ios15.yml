@@ -35,6 +35,20 @@ jobs:
           ldid -h >/dev/null 2>&1 && echo "ldid: $(which ldid)" || echo "::warning::ldid not found"
           command -v dpkg-deb || echo "::warning::dpkg-deb not found"
 
+      - name: Build ProcursusTeam ldid (writes DER entitlements)
+        run: |
+          brew install libplist pkg-config || true
+          git clone --depth 1 https://github.com/ProcursusTeam/ldid.git /tmp/ldid-src
+          cd /tmp/ldid-src
+          make -j4 CXXFLAGS="-O2 -I$(brew --prefix libplist)/include" \
+                   LDFLAGS="-L$(brew --prefix libplist)/lib" || true
+          if [ -x ./ldid ]; then
+            echo "LDID_BIN=$PWD/ldid" >> "$GITHUB_ENV"
+            echo "built ldid-proc: $PWD/ldid"
+          else
+            echo "::warning::ProcursusTeam ldid build failed, will fall back to codesign"
+          fi
+
       - name: Build MPManager.app (arm64, min iOS 15.0)
         run: |
           chmod +x scripts/*.sh scripts/*.py

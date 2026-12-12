@@ -54,8 +54,11 @@ def check(path):
     infos.append('signature slots=%s' % slots)
     if 7 not in slots:
         problems.append('missing DER entitlements (slot 7) — app will crash on iOS 15')
-    if cnt != 4:
-        problems.append('unexpected slot count %d (want 4: [0,2,5,7])' % cnt)
+    know_slots = (0, 2, 5, 7, 0x10000)  # 0x10000 = CMS blob written by codesign
+    unexpected = [s for s in slots if s not in know_slots]
+    if unexpected:
+        problems.append('unexpected signature blobs %s (want [0,2,5,7] from ldid, '
+                        'or [0,2,5,7,0x10000] from codesign)' % unexpected)
     return problems, infos
 
 
