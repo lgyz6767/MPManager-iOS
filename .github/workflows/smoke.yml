@@ -2,7 +2,15 @@ name: smoke
 on:
   workflow_dispatch:
 jobs:
-  smoke:
+  u:
     runs-on: ubuntu-latest
-    steps:
-      - run: echo hello && uname -a
+    steps: [ { run: "echo ubuntu ok" } ]
+  m13:
+    runs-on: macos-13
+    steps: [ { run: "sw_vers && echo m13 ok" } ]
+  m15:
+    runs-on: macos-15
+    steps: [ { run: "sw_vers && echo m15 ok" } ]
+  ml:
+    runs-on: macos-latest
+    steps: [ { run: "sw_vers && echo ml ok" } ]
